@@ -1,0 +1,6 @@
+{
+  "name": "RNAX GPT",
+  "description": "Real-time multi-model AI assistant powered by OpenAI ChatGPT, Gemini, Claude, and Perplexity with voice input and web search.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidProvider(provider) {
+      return provider in ['OPENAI', 'GEMINI', 'ANTHROPIC', 'PERPLEXITY'];
+    }
+
+    function isValidMessageProvider(provider) {
+      return provider in ['USER', 'OPENAI', 'GEMINI', 'ANTHROPIC', 'PERPLEXITY'];
+    }
+
+    function isValidConversation(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string &&
+             data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.modelId is string &&
+             data.modelId.size() >= 1 && data.modelId.size() <= 64 &&
+             data.provider is string &&
+             isValidProvider(data.provider) &&
+             data.lastMessagePreview is string &&
+             data.lastMessagePreview.size() <= 300 &&
+             data.messageCount is int &&
+             data.messageCount >= 0 && data.messageCount <= 10000 &&
+             data.webSearchEnabled is bool;
+    }
+
+    function isValidChatMessage(data, userId, conversationId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.conversationId is string &&
+             data.conversationId == conversationId &&
+             data.role in ['USER', 'ASSISTANT'] &&
+             data.content is string &&
+             data.content.size() >= 1 && data.content.size() <= 32000 &&
+             data.provider is string &&
+             isValidMessageProvider(data.provider) &&
+             data.modelId is string &&
+             data.modelId.size() <= 64 &&
+             data.citations is list &&
+             data.citations.size() <= 20 &&
+             (data.citations.size() == 0 || (data.citations[0] is string && data.citations[0].size() <= 500)) &&
+             data.voiceInput is bool;
+    }
+
+    match /users/{userId}/conversations/{conversationId} {
+      allow get: if isOwner(userId) && isValidId(conversationId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(conversationId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'title', 'modelId', 'provider', 'lastMessagePreview', 'messageCount', 'webSearchEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'modelId', 'provider', 'lastMessagePreview', 'messageCount', 'webSearchEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidConversation(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modelId', 'provider', 'lastMessagePreview', 'messageCount', 'webSearchEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        allow list: if isOwner(userId) && isValidId(conversationId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'conversationId', 'role', 'content', 'provider', 'modelId', 'citations', 'voiceInput', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'provider', 'modelId', 'citations', 'voiceInput', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming(), userId, conversationId) &&
+                         (exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)) ||
+                          existsAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+      }
+    }
+  }
+}

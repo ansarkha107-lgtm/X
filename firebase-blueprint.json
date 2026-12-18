@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A multi-model AI chat thread owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid."
+        },
+        "title": {
+          "type": "string",
+          "description": "Conversation title derived from the first user prompt or renamed by user."
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Active AI model identifier (e.g., gpt-4.1, gemini-4-hydrogen)."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["OPENAI", "GEMINI", "ANTHROPIC", "PERPLEXITY"],
+          "description": "Active AI provider."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Short preview of the most recent message."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in the conversation."
+        },
+        "webSearchEnabled": {
+          "type": "boolean",
+          "description": "Whether live web search grounding is enabled for this conversation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "modelId",
+        "provider",
+        "lastMessagePreview",
+        "messageCount",
+        "webSearchEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual user or AI assistant message within a conversation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid."
+        },
+        "conversationId": {
+          "type": "string",
+          "description": "Parent conversation document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ASSISTANT"],
+          "description": "Message author role."
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown/plain text content of the message."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["USER", "OPENAI", "GEMINI", "ANTHROPIC", "PERPLEXITY"],
+          "description": "AI provider that produced this message or USER."
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Model ID that generated this message."
+        },
+        "citations": {
+          "type": "string",
+          "description": "Bounded list of web source URLs cited in the response."
+        },
+        "voiceInput": {
+          "type": "boolean",
+          "description": "Whether this message originated from voice dictation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "conversationId",
+        "role",
+        "content",
+        "provider",
+        "modelId",
+        "citations",
+        "voiceInput",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": {
+        "$ref": "#/entities/Conversation"
+      },
+      "description": "User-owned AI conversation threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Messages belonging to a user's AI conversation."
+    }
+  }
+}
